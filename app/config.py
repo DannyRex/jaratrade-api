@@ -90,6 +90,13 @@ class Settings(BaseSettings):
     otel_exporter_otlp_headers: str = Field(default="")
     # Set to true to force the dev console exporter even when an OTLP endpoint is configured
     otel_console_exporter: bool = Field(default=False)
+    # Toggle for the FastAPI OpenTelemetry instrumentation specifically. The
+    # ASGI wrapper this instrumentor installs has interfered with Starlette's
+    # CORS-preflight short-circuit in the past (preflight OPTIONS got
+    # 500-ed and the browser blocked every cross-origin request from the
+    # frontend). Leave true in prod where traces are useful; set false on
+    # any environment hitting that bug until the upstream pin is sorted.
+    otel_instrument_fastapi: bool = Field(default=True)
 
 
 @lru_cache(maxsize=1)
