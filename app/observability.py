@@ -137,11 +137,18 @@ def instrument_app(app: FastAPI, engine: Any | None = None) -> None:
     except ImportError:
         return
 
-    # FastAPI - traces every HTTP request, hooks into our existing middleware
-    try:
-        FastAPIInstrumentor.instrument_app(app, excluded_urls="health,docs,openapi.json,redoc")
-    except Exception as e:  # noqa: BLE001
-        logger.warning("FastAPI instrumentation failed: %r", e)
+    # FastAPI - traces every HTTP request. The ASGI wrapper this
+    # instrumentor installs has previously interfered with Starlette's
+    # CORS-preflight short-circuit: OPTIONS preflights would 500 and the
+    # browser would block every cross-origin request. Gate behind a flag
+    # so any env hitting that pathology can opt out.
+    if settings.otel_instrument_fastapi:
+        try:
+            FastAPIInstrumentor.instrument_app(app, excluded_urls="health,docs,openapi.json,redoc")
+        except Exception as e:  # noqa: BLE001
+            logger.warning("FastAPI instrumentation failed: %r", e)
+    else:
+        logger.info("FastAPI OTel instrumentation disabled by OTEL_INSTRUMENT_FASTAPI=false")
 
     if engine is not None:
         try:
